@@ -1,0 +1,13 @@
+{
+  "name": "lastlight-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LASTLIGHT 暮光行动 — a browser-native, single-player tactical battle royale FPS demo built with HTML, CSS, JavaScript and Three.js.",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.52.0"
+  }
+}

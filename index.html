@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0c120f">
+  <title>LASTLIGHT · 暮光行动 — 浏览器战术竞技 FPS</title>
+  <meta name="description" content="LASTLIGHT 暮光行动：一款直接用浏览器游玩的第一人称战术竞技 Demo。空降暮光岛，搜集补给，在电磁禁区中存活到最后。">
+  <meta property="og:title" content="LASTLIGHT · 暮光行动">
+  <meta property="og:description" content="无需下载，打开浏览器即刻空降暮光岛。Three.js 打造的第一人称战术竞技 Demo。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://37fxm.github.io/lastlight-fps/">
+  <meta property="og:image" content="https://37fxm.github.io/lastlight-fps/assets/preview.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LASTLIGHT · 暮光行动">
+  <meta name="twitter:description" content="无需下载，打开浏览器即刻空降暮光岛。Three.js 打造的第一人称战术竞技 Demo。">
+  <meta name="twitter:image" content="https://37fxm.github.io/lastlight-fps/assets/preview.jpg">
+  <link rel="canonical" href="https://37fxm.github.io/lastlight-fps/">
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" aria-label="LASTLIGHT 3D 游戏画面"></canvas>
+
+    <div id="scene-effects" aria-hidden="true">
+      <div id="zone-tint"></div>
+      <div id="low-health"></div>
+      <div id="hurt-vignette"></div>
+      <div id="scope-overlay">
+        <div class="scope-glass"></div>
+        <svg class="scope-reticle" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice">
+          <g fill="none" stroke="#0a0e0c" stroke-width="2.2" opacity="0.95">
+            <path d="M500 0 V466 M500 534 V1000 M0 500 H466 M534 500 H1000"/>
+            <circle cx="500" cy="500" r="4.2" fill="#d85a30" stroke="none"/>
+            <path d="M488 500 H512 M500 488 V512" stroke="#d85a30" stroke-width="1.4"/>
+            <path d="M500 580 V622 M500 378 V420 M430 500 H472 M528 500 H570" stroke-width="3"/>
+            <path d="M500 650 V690 M500 310 V350 M380 500 H420 M580 500 H620" stroke-width="2.4"/>
+            <path d="M482 606 H518 M482 660 H518 M450 518 V482 M540 518 V482" stroke-width="1.7"/>
+            <path d="M465 548 L478 535 L500 551 L522 535 L535 548" stroke-width="2.2"/>
+          </g>
+          <g fill="none" stroke="#0a0e0c" stroke-width="1" opacity="0.5">
+            <path d="M500 462 V452 M460 500 H450 M540 500 H550 M500 540 V548"/>
+            <circle cx="500" cy="500" r="172" stroke-dasharray="2 14"/>
+          </g>
+        </svg>
+        <div class="scope-brand">M24 <span>·</span> 6×</div>
+        <div class="scope-readout" id="scope-range">RANGE  --- m</div>
+      </div>
+      <div id="deploy-curtain">
+        <div class="deploy-line"></div>
+        <div class="deploy-copy"><small>INSERTION COMPLETE</small><b>已抵达 · 暮光岛</b><span>西南登陆点 / SECTOR SW-07</span></div>
+      </div>
+    </div>
+
+    <div id="hud" aria-hidden="true">
+      <div class="hud-left">
+        <div class="hud-brand">
+          <span class="brand-bars"><i></i><i></i><i></i></span>
+          <span>LASTLIGHT</span>
+          <small>SOLO · OP–01</small>
+        </div>
+        <div class="alive-panel">
+          <div class="alive-main"><small>存活</small><b id="alive-count">09</b><span>/ 09</span></div>
+          <div class="alive-divider"></div>
+          <div class="alive-side"><span>淘汰 <b id="kills">0</b></span><small>暮光岛 · 生存演习</small></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="compass-wrap"><canvas id="compass" width="1320" height="128"></canvas></div>
+        <div class="status-pills">
+          <div id="zone-pill"><span class="zone-ring-icon"></span><span id="zone-label">首次缩圈倒计时</span><b id="zone-time">00:28</b></div>
+          <div id="threat-indicator"><i></i>已进入交战</div>
+        </div>
+        <div id="zone-warning"><span class="warn-icon">!</span><span>你在电磁禁区外 · 正在持续损失生命</span><b id="zone-dps">-2 / 秒</b></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="minimap-shell">
+          <canvas id="minimap" width="512" height="512"></canvas>
+          <div class="minimap-label"><span>暮光岛</span><small>TWILIGHT ISLE</small></div>
+          <div class="minimap-north">N</div>
+          <div class="minimap-scan"></div>
+          <div class="minimap-coords" id="minimap-coords">X 000 · Z 048</div>
+        </div>
+        <div id="killfeed" aria-live="polite"></div>
+      </div>
+
+      <div id="crosshair" aria-hidden="true">
+        <i class="ch-line ch-top"></i>
+        <i class="ch-line ch-right"></i>
+        <i class="ch-line ch-bottom"></i>
+        <i class="ch-line ch-left"></i>
+        <i class="ch-dot"></i>
+      </div>
+      <div id="hitmarker" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div id="damage-dir" aria-hidden="true"></div>
+      <div id="damage-layer" aria-hidden="true"></div>
+      <div id="kill-banner"><small>ELIMINATION CONFIRMED</small><b>淘汰确认</b></div>
+
+      <div id="toast" role="status"></div>
+      <div id="action-progress">
+        <div class="action-head"><span id="action-text">换弹中</span><b id="action-time">0.0s</b></div>
+        <div class="action-bar"><i id="action-fill"></i></div>
+      </div>
+      <div id="interact-prompt"><span class="keycap">F</span><span id="interact-text">拾取物资</span></div>
+
+      <div class="hud-vitals">
+        <div class="operator-badge"><span>R7</span></div>
+        <div class="vitals-body">
+          <div class="operator-line">
+            <b>RAVEN-07</b>
+            <span class="operator-role">单兵作战</span>
+            <span class="armor-chip" id="armor-label">一级防弹衣</span>
+          </div>
+          <div class="health-track">
+            <div class="health-fill" id="health-fill"></div>
+            <div class="health-ticks"></div>
+            <span class="health-value" id="health-value">100</span>
+          </div>
+          <div class="armor-track"><div class="armor-fill" id="armor-fill"></div></div>
+          <div class="vital-footer">
+            <span class="medkit-chip"><i></i>急救包 ×<b id="medkits-label">2</b><em>H</em></span>
+            <span id="armor-value">护甲 80 / 80</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="weapon-hud">
+        <div class="weapon-slots">
+          <div class="weapon-slot active" id="slot-1"><span>1</span><b>AR-7</b></div>
+          <div class="weapon-slot" id="slot-2"><span>2</span><b id="slot2-name">P1911</b></div>
+          <span class="weapon-slot-note">主武器 / 副武器</span>
+        </div>
+        <div class="weapon-panel">
+          <div class="weapon-info">
+            <small id="weapon-type">突击步枪 · 5.56 mm</small>
+            <b id="weapon-name">AR-7 突击步枪</b>
+            <div class="weapon-tags"><span id="fire-mode">全自动</span><span><kbd>R</kbd> 换弹</span></div>
+          </div>
+          <div class="weapon-silhouette" id="weapon-silhouette"></div>
+          <div class="ammo-box">
+            <span id="ammo-mag">30</span><small>/</small><span id="ammo-reserve">90</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        <span><kbd>WASD</kbd> 移动</span><span><kbd>Shift</kbd> 冲刺</span><span><kbd>Space</kbd> 跳跃</span><span><kbd>C</kbd> 蹲伏</span><span><kbd>Tab</kbd> 战术地图</span><span><kbd>Esc</kbd> 暂停</span>
+      </div>
+    </div>
+
+    <div id="map-modal" aria-hidden="true">
+      <div class="big-map-card">
+        <div class="big-map-head">
+          <div><small>TACTICAL OVERVIEW · TWILIGHT ISLE</small><h3>战术地图 <span>暮光岛</span></h3></div>
+          <div class="big-map-legend"><span><i class="lg-player"></i>你的位置</span><span><i class="lg-enemy"></i>热源信号</span><span><i class="lg-zone"></i>电磁禁区</span><span><i class="lg-next"></i>下一安全区</span></div>
+        </div>
+        <div class="big-map-canvas-wrap">
+          <canvas id="big-map" width="900" height="900"></canvas>
+          <div class="big-map-grid-label">GRID 100M · NORTH UP</div>
+        </div>
+        <div class="big-map-foot"><span>按住 <kbd>Tab</kbd> 查看，松开返回战斗</span><span id="big-map-status">安全区状态稳定</span></div>
+      </div>
+    </div>
+
+    <section id="menu" class="screen menu-screen" aria-label="游戏大厅">
+      <div class="menu-shade"></div>
+      <header class="menu-top">
+        <div class="brand-lockup">
+          <span class="brand-bars large"><i></i><i></i><i></i></span>
+          <span class="brand-name">LASTLIGHT</span>
+          <span class="brand-slash">/</span>
+          <span class="brand-cn">暮光行动</span>
+        </div>
+        <div class="build-tag"><span class="live-dot"></span><span>WEBGL 实时渲染</span><span class="tag-sep"></span><span>单机试玩版 v1.0</span></div>
+      </header>
+
+      <main class="menu-hero">
+        <div class="hero-copy">
+          <div class="eyebrow"><span></span>战术竞技 · 暮光岛行动代号 01</div>
+          <h1 class="hero-title" aria-label="LASTLIGHT 最后曙光">
+            <span class="title-top">LAST<span class="title-accent">LIGHT</span></span>
+            <span class="title-sub"><i></i>最后曙光<i></i></span>
+          </h1>
+          <p class="hero-tagline">最后一人，才是胜者。</p>
+          <p class="hero-lead">空降暮光岛，搜集武器与补给，在持续收缩的电磁禁区中活到最后。八名敌对队员已进驻战区——空投的红色信号，就是你唯一的坐标。</p>
+          <div class="hero-actions">
+            <button id="btn-deploy" class="btn-primary deploy-btn" type="button">
+              <span class="btn-play-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span>
+              <span class="btn-copy"><b>立即部署</b><small>DEPLOY NOW</small></span>
+              <span class="btn-arrow">→</span>
+            </button>
+            <div class="instant-note"><span class="pulse-ring"></span><div><b>打开即玩，无需下载</b><small>点击后锁定鼠标 · 建议电脑端 + 耳机</small></div></div>
+          </div>
+          <ul class="feature-row">
+            <li><span>01</span><div><b>搜刮补给</b><small>武器 · 弹药 · 急救包</small></div></li>
+            <li><span>02</span><div><b>电磁禁区</b><small>三阶段动态缩圈</small></div></li>
+            <li><span>03</span><div><b>孤岛决胜</b><small>8 名敌对队员 · 单兵作战</small></div></li>
+          </ul>
+        </div>
+
+        <aside class="mission-panel" aria-label="行动简报">
+          <div class="panel-corner"></div>
+          <div class="mission-head"><div><small>MISSION BRIEFING</small><b>行动简报</b></div><span class="classified">OP–01 / 绝密</span></div>
+          <div class="mission-map-wrap">
+            <canvas id="menu-map" width="640" height="360"></canvas>
+            <div class="map-vignette"></div>
+            <div class="map-pin" style="left:49.2%;top:62.8%"><i class="pin-airdrop"></i><span>空投信号</span></div>
+            <div class="map-pin" style="left:25.4%;top:65.3%"><i class="pin-building"></i><span>K-7 物流仓</span></div>
+            <div class="map-pin" style="left:48.4%;top:12%"><i class="pin-building"></i><span>松林公寓</span></div>
+            <div class="map-pin" style="left:70.9%;top:76.4%"><i class="pin-building"></i><span>黎明补给站</span></div>
+            <div class="map-pin" style="left:70.1%;top:37.5%"><i class="pin-building"></i><span>集装箱场</span></div>
+            <div class="map-coords">N 31°42′ · E 121°08′</div>
+          </div>
+          <p class="mission-brief">电磁风暴正在逼近<strong>暮光岛</strong>。找到空投补给的精确射手步枪，利用仓储区与集装箱作为掩体，成为最后的幸存者。</p>
+          <div class="mission-stats">
+            <div><b>08</b><small>敌对队员</small></div>
+            <div><b>03</b><small>缩圈阶段</small></div>
+            <div><b>01</b><small>空投补给</small></div>
+            <div><b>∞</b><small>重新部署</small></div>
+          </div>
+          <div class="loadout-head"><span>初始装备</span><small>STARTING LOADOUT</small></div>
+          <div class="loadout-row">
+            <div class="loadout-item"><span class="loadout-icon rifle"></span><div><b>AR-7</b><small>突击步枪 · 30 / 90</small></div></div>
+            <div class="loadout-item"><span class="loadout-icon pistol"></span><div><b>P1911</b><small>手枪 · 7 / 21</small></div></div>
+            <div class="loadout-item"><span class="loadout-icon medkit"><i></i></span><div><b>急救包 ×2</b><small>按 H 使用</small></div></div>
+          </div>
+        </aside>
+      </main>
+
+      <footer class="menu-footer">
+        <div class="quick-controls">
+          <span class="footer-label">操作指南</span>
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+          <span><kbd>Shift</kbd> 冲刺</span>
+          <span><kbd>Space</kbd> 跳跃</span>
+          <span><kbd>左键</kbd> 射击</span>
+          <span><kbd>右键</kbd> 瞄准</span>
+          <span><kbd>R</kbd> 换弹</span>
+          <span><kbd>F</kbd> 拾取</span>
+        </div>
+        <div class="menu-settings">
+          <label class="setting-slider">鼠标灵敏度 <input id="menu-sensitivity" type="range" min="0.4" max="3" step="0.1" value="1"><output id="menu-sens-value">1.0</output></label>
+          <label class="setting-select">画质
+            <select id="menu-quality">
+              <option value="low">流畅</option>
+              <option value="balanced" selected>均衡</option>
+              <option value="high">高画质</option>
+            </select>
+          </label>
+        </div>
+      </footer>
+    </section>
+
+    <section id="pause" class="screen overlay hidden" aria-label="游戏暂停">
+      <div class="overlay-card pause-card">
+        <div class="card-topline"><span>OPERATION PAUSED</span><span class="mono">LASTLIGHT / OP–01</span></div>
+        <div class="overlay-kicker">战术暂停</div>
+        <h2>行动暂停</h2>
+        <p class="pause-note" id="pause-note">鼠标已释放。调整设置或稍作休整，然后继续战斗。</p>
+        <div class="overlay-actions">
+          <button id="btn-resume" class="btn-primary compact" type="button"><span class="btn-play-icon small"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span><span class="btn-copy"><b>继续行动</b><small>RESUME OPERATION</small></span><span class="btn-arrow">→</span></button>
+          <button id="btn-pause-restart" class="btn-secondary" type="button">重新部署</button>
+          <button id="btn-to-menu" class="btn-ghost" type="button">返回大厅</button>
+        </div>
+        <div class="pause-grid">
+          <div class="pause-controls">
+            <div class="subhead"><small>FIELD MANUAL</small><b>作战按键</b></div>
+            <div class="control-grid">
+              <span><kbd>W A S D</kbd><em>移动</em></span><span><kbd>鼠标</kbd><em>观察瞄准</em></span>
+              <span><kbd>左键</kbd><em>开火</em></span><span><kbd>右键</kbd><em>机瞄 / 开镜</em></span>
+              <span><kbd>Shift</kbd><em>冲刺</em></span><span><kbd>Space</kbd><em>跳跃</em></span>
+              <span><kbd>C</kbd><em>蹲伏切换</em></span><span><kbd>R</kbd><em>换弹</em></span>
+              <span><kbd>1 / 2</kbd><em>切换武器</em></span><span><kbd>F</kbd><em>拾取 / 开空投</em></span>
+              <span><kbd>H</kbd><em>使用急救包</em></span><span><kbd>Tab</kbd><em>战术地图</em></span>
+            </div>
+          </div>
+          <div class="pause-settings">
+            <div class="subhead"><small>SYSTEM SETTINGS</small><b>游戏设置</b></div>
+            <label class="pause-setting"><span>鼠标灵敏度</span><input id="pause-sensitivity" type="range" min="0.4" max="3" step="0.1" value="1"><output id="pause-sens-value">1.0</output></label>
+            <label class="pause-setting"><span>画面质量</span>
+              <select id="pause-quality">
+                <option value="low">流畅 · 关闭阴影</option>
+                <option value="balanced" selected>均衡 · 推荐</option>
+                <option value="high">高画质 · 2048 阴影</option>
+              </select>
+            </label>
+            <p class="settings-tip">画质设置会即时生效。若帧率偏低，请切换至“流畅”。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="screen overlay hidden" aria-label="行动结算">
+      <div class="overlay-card result-card">
+        <div class="card-topline"><span id="result-topline">AFTER ACTION REPORT</span><span class="mono">LASTLIGHT / OP–01</span></div>
+        <div class="result-badge" id="result-badge"><span></span><i></i><span></span></div>
+        <div class="overlay-kicker" id="result-kicker">MISSION COMPLETE</div>
+        <h2 id="result-title">胜者为王</h2>
+        <p id="result-subtitle">暮光岛演习完成，你是最后的幸存者。</p>
+        <div class="result-stats">
+          <div><small>淘汰</small><b id="stat-kills">0</b><span>ELIMS</span></div>
+          <div><small>命中率</small><b id="stat-accuracy">0%</b><span>ACCURACY</span></div>
+          <div><small>造成伤害</small><b id="stat-damage">0</b><span>DAMAGE</span></div>
+          <div><small>存活时间</small><b id="stat-time">00:00</b><span>SURVIVED</span></div>
+        </div>
+        <div class="result-rank" id="result-rank"><span>作战评级</span><b>—</b><small>—</small></div>
+        <div class="overlay-actions centered">
+          <button id="btn-result-restart" class="btn-primary compact" type="button"><span class="btn-play-icon small"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z"/></svg></span><span class="btn-copy"><b>再来一局</b><small>REDEPLOY</small></span><span class="btn-arrow">→</span></button>
+          <button id="btn-result-menu" class="btn-secondary" type="button">返回大厅</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="boot">
+      <div class="boot-inner">
+        <div class="boot-mark"><span class="brand-bars large"><i></i><i></i><i></i></span><b>LASTLIGHT</b></div>
+        <div class="boot-sub">暮光行动 · 正在生成暮光岛</div>
+        <div class="boot-bar"><i></i></div>
+        <small>LOADING TACTICAL ENVIRONMENT…</small>
+      </div>
+    </div>
+    <div id="fatal" class="hidden">
+      <div><b>无法启动 3D 渲染</b><p id="fatal-message">请使用支持 WebGL 2 的桌面浏览器（推荐最新版 Chrome 或 Edge），并确认已开启硬件加速。</p></div>
+    </div>
+  </div>
+  <noscript><div class="noscript">LASTLIGHT 需要启用 JavaScript 才能运行。请在浏览器设置中允许 JavaScript 后刷新页面。</div></noscript>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
